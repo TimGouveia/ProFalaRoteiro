@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="dark"><head><meta charset="utf-8"><title>ProFalaRoteiro – Preparador de Roteiro</title>
+<meta name="description" content="Preparador de roteiros para leitura em voz alta, em português. Escreve números, valores, datas e siglas por extenso como sugestões revisáveis, marca pausas e ênfases e estima o tempo de locução.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+:root{--bg:#080d1c;--card:#111a30;--tx:#f2f5fc;--mu:#a7b3cc;--ln:#2b3858;--red:#ff3355;--cy:#00e5ff;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);color-scheme:dark}
+:root[data-theme=light]{--bg:#eef1f7;--card:#fff;--tx:#0b1020;--mu:#4a5672;--ln:#c3ccdf;--cy:#006978;--red:#c50f34;color-scheme:light}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 'Atkinson Hyperlegible',system-ui,sans-serif}
+header,main,footer{max-width:1100px;margin:auto;padding:12px}header{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-bottom:2px solid;border-image:repeating-linear-gradient(90deg,var(--red) 0 3px,transparent 3px 9px,var(--cy) 9px 12px,transparent 12px 18px) 2}
+h1{font-size:1.4rem;margin:0 auto 0 0}h2{font-size:1.05rem}
+button,select,input,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--ln);border-radius:8px;padding:9px 12px;min-height:44px;max-width:100%}
+button{cursor:pointer}.pri{background:var(--red);color:#0b0006;font-weight:700;border:0}
+:focus-visible{outline:3px solid var(--cy);outline-offset:2px}textarea{width:100%;resize:vertical}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;align-items:center}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:10px;padding:12px;margin:8px 0;overflow-wrap:anywhere}
+.on{border-color:var(--cy);box-shadow:inset 4px 0 var(--cy)}mark{background:none;color:inherit;border-bottom:3px dashed var(--red);cursor:pointer}mark.on{background:var(--cy);color:#000}
+#orig,#prep{white-space:pre-wrap;font-size:var(--fs,20px);line-height:var(--lh,1.7)}#prep{min-height:320px}
+#full{position:fixed;inset:0;background:#000;color:#fff;overflow:auto;padding:70px 6vw;white-space:pre-wrap;font-size:calc(var(--fs,20px)*1.5);line-height:var(--lh,1.7);z-index:9}
+#full b{color:#ff3355}#full i{color:#00e5ff;font-size:.7em}#full button{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:10px;background:#111;color:#fff}
+[hidden]{display:none!important}small,footer{color:var(--mu)}
+@media(min-width:850px){.side{display:grid;grid-template-columns:1fr 1fr;gap:12px}.side>[hidden]{display:block!important}}
+#print{display:none;white-space:pre-wrap}@media print{body{background:#fff;color:#000}body>*{display:none!important}#print{display:block!important}}
+</style></head><body>
+<header><svg width="34" height="28" aria-hidden="true" stroke-width="4" stroke-linecap="round"><path stroke="#ff3355" d="M3 11v6M17 3v22M31 11v6"/><path stroke="#00e5ff" d="M10 7v14M24 8v12"/></svg><h1>ProFalaRoteiro</h1>
+<button id="ex">Testar com um exemplo</button><button id="theme">Tema claro/escuro</button></header>
+<main>
+<label for="src">Roteiro original</label><textarea id="src" rows="8" placeholder="Cole ou digite o texto do cliente"></textarea><small id="cnt"></small>
+<div class="row"><input type="file" id="txt" accept=".txt" aria-label="Importar arquivo .txt"><small>Somente .txt (.docx fica para a próxima versão).</small></div>
+<div class="row"><label>Leitura <select id="type"><option value="170">Comercial</option><option value="145">Institucional</option><option value="145">Jornalístico</option><option value="120">Educacional/E-learning</option><option value="145">Livre</option></select></label>
+<label>Ritmo <select id="pre"><option value="120">Pausada</option><option value="145">Normal</option><option value="170">Rápida/comercial</option><option value="">Pessoal</option></select></label>
+<label><input type="number" id="wpm" min="60" max="260" value="170" style="width:90px"> palavras/min</label>
+<label>Tempo-alvo <select id="tg"><option value="0">Sem tempo definido</option><option>15</option><option>30</option><option>45</option><option>60</option><option value="c">Personalizado</option></select></label><input type="number" id="tgc" placeholder="segundos" aria-label="Tempo personalizado em segundos" style="width:110px" hidden>
+<button class="pri" id="go">Preparar roteiro</button></div>
+<div class="card" id="sum" role="status">Cole um texto e toque em “Preparar roteiro”.</div>
+<div id="work" hidden>
+<div class="row" id="tabs"><button data-v="o">Original</button><button data-v="p">Preparado</button><button data-v="s">Sugestões</button><button id="side">Lado a lado</button></div>
+<div id="views"><section id="vo"><h2>Original (toque num trecho marcado)</h2><div class="card" id="orig"></div></section>
+<section id="vp"><h2>Texto preparado</h2><textarea id="prep" aria-label="Texto preparado"></textarea>
+<div class="row"><button id="em">Ênfase na seleção</button><input id="pron" placeholder="Pronúncia do trecho" aria-label="Pronúncia do trecho selecionado"><button id="addp">Anotar e salvar pronúncia</button></div>
+<div class="row" id="notes"></div><div class="row"><input id="note" placeholder="Anotação livre" aria-label="Anotação livre"><button id="addn">Inserir anotação</button></div>
+<small>Legenda: / pausa curta, // pausa longa, **ênfase**, [anotação]. Posicione o cursor antes de inserir.</small>
+<div class="row"><button id="hide">Ocultar/mostrar pausas</button><button id="clean">Remover marcações</button><button id="rest">Restaurar original</button><button id="read">Modo leitura</button><label>Fonte <input type="range" id="fs" min="16" max="36" value="20"></label><label>Linhas <input type="range" id="lh" min="1.3" max="2.4" step=".1" value="1.7"></label></div></section></div>
+<section id="vs"><h2>Sugestões</h2><div class="row"><select id="flt" aria-label="Filtrar por categoria"></select><button id="all">Aceitar seguras da categoria</button><button id="undo">Desfazer</button></div><div id="list"></div></section>
+<h2>Copiar e exportar</h2><div class="row"><button data-c="0">Copiar limpo</button><button data-c="1">Copiar com pausas e ênfases</button><button data-c="2">Copiar com todas as anotações</button></div>
+<div class="row"><select id="fmt" aria-label="Formato da exportação"><option value="0">Limpo</option><option value="1">Pausas e ênfases</option><option value="2" selected>Completo</option></select><button id="dl">Baixar .txt</button><button id="pr">Imprimir / PDF</button><label><input type="checkbox" id="po"> incluir original na impressão</label></div></div>
+<details class="card"><summary>Roteiros salvos</summary><div class="row"><input id="title" placeholder="Título do roteiro" aria-label="Título"><button id="save">Salvar / renomear</button><button id="new">Limpar tudo</button></div><div id="saved"></div><small>Limpar os dados do navegador pode apagar roteiros salvos.</small></details>
+<details class="card"><summary>Dicionário pessoal</summary><p><small>Um termo por linha: termo = pronúncia ou leitura. Edite ou apague as linhas à vontade.</small></p><input id="find" placeholder="Pesquisar termo" aria-label="Pesquisar no dicionário"> <small id="found"></small><textarea id="dic" rows="6" aria-label="Dicionário"></textarea><div class="row"><button id="dx">Exportar JSON</button><label>Importar JSON <input type="file" id="di" accept=".json"></label></div></details>
+<p id="msg" role="alert"></p></main>
+<footer>ProFalaRoteiro · Seus textos são processados e guardados só neste navegador. Nada é enviado a um servidor.</footer>
+<div id="full" hidden><button id="close">Fechar</button><div id="ft"></div></div><div id="print"></div>
+<script>
+const $=i=>document.getElementById(i),esc=t=>t.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem('pf_'+k))??d}catch{return d}},store=(k,v)=>{try{localStorage.setItem('pf_'+k,JSON.stringify(v))}catch{say('Não foi possível salvar neste navegador. Exporte o texto.')}};
+const say=m=>{$('msg').textContent=m;clearTimeout(say.t);say.t=setTimeout(()=>$('msg').textContent='',5000);$('msg').scrollIntoView({block:'nearest'})};
+let S=load('cur',{src:'',prep:'',sg:[]}),stack=[],saved=load('saved',[]);
+$('dic').value=load('dic','TV = tevê\nWhatsApp = uáts-áp');
+const dict=()=>Object.fromEntries($('dic').value.split('\n').map(l=>l.split('=').map(x=>x.trim())).filter(a=>a[0]&&a[1]));
+
+/* Conversores */
+const U='zero um dois três quatro cinco seis sete oito nove dez onze doze treze quatorze quinze dezesseis dezessete dezoito dezenove'.split(' '),D=' , ,vinte,trinta,quarenta,cinquenta,sessenta,setenta,oitenta,noventa'.split(','),C=',cento,duzentos,trezentos,quatrocentos,quinhentos,seiscentos,setecentos,oitocentos,novecentos'.split(',');
+function num(n,f){n=+n;if(n<20)return f&&n==1?'uma':f&&n==2?'duas':U[n];if(n<100)return D[n/10|0]+(n%10?' e '+num(n%10,f):'');if(n==100)return'cem';if(n<1000){let c=C[n/100|0];if(f)c=c.replace(/os$/,'as');return c+(n%100?' e '+num(n%100,f):'')}
+if(n<1e6){const m=n/1000|0,r=n%1000;return(m>1?num(m,f)+' ':'')+'mil'+(r?(r<100||r%100==0?' e ':' ')+num(r,f):'')}
+if(n<1e9){const m=n/1e6|0,r=n%1e6;return num(m)+(m>1?' milhões':' milhão')+(r?(r<100?' e ':' ')+num(r,f):'')}return[...String(n)].map(d=>U[d]).join(' ')}
+const int=s=>+s.replace(/\./g,''),digits=s=>[...s.replace(/\D/g,'')].map(d=>U[d]).join(' ');
+const dec=(a,b)=>num(int(a))+' vírgula '+(b[0]=='0'?digits(b):num(b));
+function ord(n,f){const a=',primeiro,segundo,terceiro,quarto,quinto,sexto,sétimo,oitavo,nono'.split(','),b=',décimo,vigésimo,trigésimo,quadragésimo,quinquagésimo,sexagésimo,septuagésimo,octogésimo,nonagésimo'.split(',');let r=[b[n/10|0],a[n%10]].filter(Boolean).join(' ');return f?r.replace(/o\b/g,'a'):r}
+const MES='janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro'.split(' ');
+const hora=(h,m)=>num(h,1)+(+h<2?' hora':' horas')+(+m?' e '+num(m)+' minutos':'');
+const per=h=>{h=+h;return num(h%12||12,1)+(h<12?' da manhã':h<18?' da tarde':' da noite')};
+const UN={km:['quilômetro'],m:['metro'],cm:['centímetro'],kg:['quilo'],g:['grama'],ml:['mililitro'],l:['litro'],min:['minuto'],h:['hora',1]};
+const AB={'Dra.':'doutora','Dr.':'doutor','Sra.':'senhora','Sr.':'senhor','etc.':'etcétera','ex.':'por exemplo','pág.':'página','Av.':'Avenida','av.':'avenida','Rod.':'Rodovia','rod.':'rodovia','nº':'número','&':'e'};
+const SG={DRT:'dê erre tê',IA:'i á',UFV:'u efe vê',CEAD:'ceád'};
+
+/* Analisador: [categoria, regex, função(match, texto seguinte) => [leitura, motivo, segura, alternativa]] */
+const R=[
+['Telefone',/[\w.+-]*@[\w-]+(\.\w+)*/g,m=>[m[0].replace(/@/g,' arroba ').replace(/\./g,' ponto ').trim(),'Arroba ou e-mail: confira antes de aceitar',0]],
+['Telefone',/(\(\d{2}\)\s?)?\d{4,5}-\d{4}|\b0800[\s\d-]{6,}\d|\b\d{8,}\b/g,m=>[m[0].split(/\D+/).filter(Boolean).map(digits).join(', '),'Leitura dígito a dígito',0]],
+['Data',/\b(\d\d?)\/(\d\d)(\/(\d{4}))?\b/g,m=>+m[1]&&+m[1]<32&&+m[2]&&+m[2]<13?[(+m[1]==1?'primeiro':num(m[1]))+' de '+MES[m[2]-1]+(m[4]?' de '+num(m[4]):''),'Data por extenso',1]:null],
+['Valor',/R\$\s?(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d\d))?(\s(mil\b|milhão|milhões|bilhão|bilhões))?/g,m=>{const r=int(m[1]),c=+(m[2]||0);if(m[4])return[(c?dec(m[1],m[2]):num(r))+' '+m[4]+(m[4]=='mil'?'':' de')+' reais','Valor abreviado: confira',0];const a=r?num(r)+(r==1?' real':r%1e6?' reais':' de reais'):'',b=c?num(c)+(c==1?' centavo':' centavos'):'';return[[a,b].filter(Boolean).join(' e ')||'zero reais','Valor em reais',1]}],
+['Horário',/\bdas (\d\d?)h(?:00)? às (\d\d?)h(?:00)?(?![\d\w])/gi,m=>[m[0].slice(0,3)+' '+num(m[1],1)+' às '+hora(m[2]),'Intervalo de horas; há uma alternativa coloquial',0,m[0].slice(0,3)+' '+per(m[1])+' às '+per(m[2])]],
+['Horário',/\b([01]?\d|2[0-3])(?:h([0-5]\d)?|:([0-5]\d))(?![\d\p{L}])/gu,m=>[hora(m[1],m[2]||m[3]),'Forma neutra de horário',1]],
+['Número',/\b(\d+)(?:,(\d+))?\s?%/g,m=>[(m[2]?dec(m[1],m[2]):num(m[1]))+' por cento','Porcentagem',1]],
+['Número',/\b([1-9]\d?)([ºª])/g,m=>[ord(+m[1],m[2]=='ª'),'Número ordinal',1]],
+['Número',/\b1\/2\b|\b([1-9])\/([2-9])\b/g,m=>{const p=m[0]=='1/2';return[p?'meio':num(m[1])+' '+['meio','terço','quarto','quinto','sexto','sétimo','oitavo','nono'][m[2]-2]+(m[1]>1?'s':''),'Fração: depende do contexto',0,p?'um meio':'']}],
+['Número',/\b(\d+)(?:,(\d+))?\s?(km|cm|kg|ml|min|m|g|l|h)(?![\p{L}\d])/giu,m=>{const u=UN[m[3].toLowerCase()];return[(m[2]?dec(m[1],m[2]):num(m[1],u[1]))+' '+u[0]+(+m[1]>=2?'s':''),'Medida ou unidade',1]}],
+['Número',/\b(\d+)x(?![\p{L}\d])/gu,m=>[num(m[1],1)+(m[1]>1?' vezes':' vez'),'Parcelas ou vezes',1]],
+['Número',/\b(\d{1,3}(?:\.\d{3})+|\d+),(\d+)/g,m=>[dec(m[1],m[2]),'Decimal: confira o contexto',0]],
+['Número',/\b(19|20)\d\d\b/g,m=>[num(m[0]),'Provável ano: revise',0]],
+['Número',/\b\d{1,3}(?:\.\d{3})+\b|\b\d+\b/g,(m,next)=>{const f=/^\s+(\p{L}+as|vez|hora|pessoa|edição|unidade)(?!\p{L})/iu.test(next);return[num(int(m[0]),f),f?'Concordância feminina: revise':'Número cardinal',!f&&m[0][0]!='0']}],
+['Abreviação',/(?<!\p{L})(Dra?\.|Sra?\.|etc\.|ex\.|pág\.|[Aa]v\.|[Rr]od\.|nº|&)/gu,m=>[AB[m[0]],'Abreviação ou símbolo',m[0]!='ex.']],
+['Sigla',/(?<!\p{L})\p{Lu}{2,6}(?!\p{L})/gu,m=>[dict()[m[0]]||SG[m[0]]||m[0],'Sigla: confirme se é lida como palavra ou letra por letra',0,[...m[0]].join('-')]],
+['Pronúncia',/(?<!\p{L})(?=\p{L}*([kwy]|sh|th|ing(?!\p{L})|premium))\p{L}{3,}/giu,m=>{const p=dict()[m[0]];return[p?m[0]+' ['+p+']':m[0],p?'Do seu dicionário pessoal':'Pronúncia incerta: edite e escreva a sua entre colchetes',0]}]];
+
+function analyze(t){const out=[],add=(c,s,o,n,w,safe,alt)=>{const e=s+o.length;if(!out.some(x=>s<x.e&&e>x.s))out.push({c,s,e,o,n,w,safe:!!safe,alt:alt||'',st:0})};
+for(const[c,re,fn]of R)for(const m of t.matchAll(re)){const r=fn(m,t.slice(m.index+m[0].length));if(r)add(c,m.index,m[0],...r)}
+for(const k in dict())for(let i=t.indexOf(k);i>=0;i=t.indexOf(k,i+1))add('Pronúncia',i,k,k+' ['+dict()[k]+']','Do seu dicionário pessoal',0);
+for(const m of t.matchAll(/,(?=\s)| (mas|porém|porque|enquanto)(?= )/g))add('Pausa',m.index,m[0],m[0]==','?', /':' /'+m[0],'Respiro curto',1);
+for(const m of t.matchAll(/[.!?](?=\s+\p{Lu})/gu))if(!/(Dra?|Sra?|Av|Rod)$/i.test(t.slice(0,m.index)))add('Pausa',m.index,m[0],m[0]+' //','Pausa entre ideias',1);
+return out.sort((a,b)=>a.s-b.s)}
+
+/* Sugestões */
+const snap=()=>{stack.push(JSON.stringify(S));if(stack.length>40)stack.shift()};
+function swap(x,from,to){let p=x.s;for(const y of S.sg)if(y.s<x.s&&y.st==1)p+=y.cur.length-y.o.length;const n=S.prep.indexOf(from,p),b=S.prep.lastIndexOf(from,p),i=n<0||(b>=0&&p-b<n-p)?b:n;if(i<0)return false;S.prep=S.prep.slice(0,i)+to+S.prep.slice(i+from.length);return true}
+function decide(x,st,val){if(x.st==1){if(!swap(x,x.cur,x.o))return say('Esse trecho foi editado à mão. Ajuste direto no texto.');x.st=0}
+if(st==1){const v=val??x.n;if(!swap(x,x.o,v))return say('Trecho não encontrado no texto preparado.');x.cur=x.n=v}x.st=st}
+
+/* Exportação (texto puro UTF-8; marcas: / // **ênfase** [nota], formato previsto para o ProFalaTP) */
+const strip=t=>t.replace(/ ?\[[^\]\n]*\]/g,m=>S.src.includes(m.trim())?m:'');
+const out=l=>{let t=S.prep;if(l<2)t=strip(t);if(l<1)t=t.replace(/\*\*/g,'').replace(/[ \t]\/{1,2}(?=\s|$)/g,'');return t.trim()};
+const words=t=>(t.match(/[\p{L}\d]+([-'.,:\/][\p{L}\d]+)*/gu)||[]).length;
+const sents=t=>(t.replace(/\b(Dra?|Sra?|Av|av|Rod|pág|ex)\./g,'$1').match(/[^.!?\n]+([.!?]+(?=\s|$))?|[^\n]+?[.!?]+(?=\s|$)/g)||[]).map(x=>x.trim()).filter(words);
+function split(t){return t.replace(/\b(Dra?|Sra?|Av|av|Rod|pág|ex)\./g,'$1').split(/(?<=[.!?])\s+|\n+/).filter(words)}
+
+function stats(){$('cnt').textContent=`${S.src.length} caracteres, ${words(S.src)} palavras, ${split(S.src).length} frases`;if(!S.prep)return;
+const t=out(0),w=words(t),v=+$('wpm').value||145,sec=Math.round(w/v*60),tg=+($('tg').value=='c'?$('tgc').value:$('tg').value),long=split(t).filter(f=>words(f)>25),p=S.sg.filter(x=>!x.st).length,a=S.sg.filter(x=>x.st==1).length;
+let h=`<b>Tempo estimado: ${sec} s</b> (estimativa; pausas e interpretação mudam o real)<br>${w} palavras, ${split(t).length} frases. Sugestões: ${p} pendentes, ${a} aceitas, ${S.sg.length-p-a} recusadas.`;
+if(tg){const d=sec-tg,n=Math.round(Math.abs(d)*v/60);h+=`<br><b>${Math.abs(d)<=2?'✓ Dentro do tempo':d>0?`▲ Acima em ${d} s: corte cerca de ${n} palavras`:`▼ Abaixo em ${-d} s: cabem cerca de ${n} palavras`}</b>`}
+if(p)h+='<br><small>A estimativa considera o texto atual; aceitar números por extenso aumenta o tempo.</small>';
+for(const f of long)h+=`<br>⚠ Frase longa (${words(f)} palavras): “${esc(f)}”`;$('sum').innerHTML=h}
+function render(keep){const open=S.sg.length;$('work').hidden=!S.prep;if(!keep)$('prep').value=S.prep;
+let h='',last=0;S.sg.forEach((x,i)=>{h+=esc(S.src.slice(last,x.s))+`<mark tabindex="0" data-i="${i}">${esc(x.o)}</mark>`;last=x.e});$('orig').innerHTML=h+esc(S.src.slice(last));
+const f=$('flt').value;$('flt').innerHTML='<option value="">Todas as categorias</option>'+[...new Set(S.sg.map(x=>x.c))].map(c=>`<option>${c}</option>`).join('');$('flt').value=f;
+$('list').innerHTML=S.sg.map((x,i)=>f&&x.c!=f?'':`<div class="card" id="c${i}" data-i="${i}" tabindex="0"><b>${x.c}</b> · ${['○ pendente','✓ aceita','✕ recusada'][x.st]}${x.safe?'':' · ⚠ revisar'}<br>“${esc(x.o)}” vira <input value="${esc(x.n)}" aria-label="Editar leitura" style="width:100%"><small>${x.w}</small><div class="row"><button data-a="1">Aceitar</button><button data-a="2">Recusar</button><button data-a="e">Aplicar edição</button>${x.alt?`<button data-a="alt">Usar “${esc(x.alt)}”</button>`:''}${x.c=='Pronúncia'?'<button data-a="d">Salvar no dicionário</button>':''}</div></div>`).join('')||(open?'':'<p>Nenhuma sugestão para este texto.</p>');stats();store('cur',S)}
+function focusS(i,fromCard){document.querySelectorAll('.on').forEach(e=>e.classList.remove('on'));const m=document.querySelector(`mark[data-i="${i}"]`),c=$('c'+i);m?.classList.add('on');c?.classList.add('on');if(!fromCard){view('s');c?.scrollIntoView({block:'center'})}}
+let side=false,cur='p';function view(v){cur=v;for(const k of'ops')$('v'+k).hidden=k!=v&&!(side&&k!='s')&&!(k=='s'&&innerWidth>=850);$('views').className=side?'side':'';document.querySelectorAll('[data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==v))}
+const arm=(b,fn)=>{if(b.dataset.k){delete b.dataset.k;b.textContent=b.dataset.t;return fn()}b.dataset.k=1;b.dataset.t=b.textContent;b.textContent='Confirmar?';setTimeout(()=>{if(b.dataset.k){delete b.dataset.k;b.textContent=b.dataset.t}},3000)};
+function edit(fn){snap();fn();render()}
+function insert(a,b,z){if($('prep').readOnly)return say('Mostre as pausas antes de editar.');edit(()=>{S.prep=S.prep.slice(0,a)+z+S.prep.slice(b)})}
+function note(n){const p=$('prep');if(n)insert(p.selectionStart,p.selectionStart,'['+n+'] ')}
+for(const n of['sorriso na voz','mais energia','tom institucional','pausa dramática']){const b=document.createElement('button');b.textContent=n;b.onclick=()=>note(n);$('notes').append(b)}
+function addDic(k,v){$('dic').value=$('dic').value.split('\n').filter(l=>l.split('=')[0].trim()!=k).concat(k+' = '+v).join('\n').trim();store('dic',$('dic').value);say('Pronúncia salva no dicionário.')}
+
+$('src').oninput=()=>{S.src=$('src').value;stats();store('cur',S)};
+const prepare=()=>{if(!S.src.trim())return say('Cole ou digite um roteiro primeiro.');edit(()=>{S.prep=S.src;S.sg=analyze(S.src)});view('p')};
+$('go').onclick=e=>S.prep&&S.prep!=S.src?arm(e.target,prepare):prepare();
+$('prep').oninput=()=>{S.prep=$('prep').value;stats();store('cur',S)};
+$('orig').onclick=$('orig').onkeydown=e=>{const m=e.target.closest('mark');if(m&&(!e.key||e.key=='Enter'))focusS(m.dataset.i)};
+$('list').onclick=e=>{const c=e.target.closest('[data-i]');if(!c)return;const i=c.dataset.i,x=S.sg[i],a=e.target.dataset.a,v=c.querySelector('input').value;if(!a)return focusS(i,1);
+if(a=='d'){const p=v.match(/\[(.+)\]/);return p?addDic(x.o,p[1]):say('Escreva a pronúncia entre colchetes no campo, depois salve.')}
+edit(()=>decide(x,a=='2'?2:1,a=='alt'?x.alt:v));focusS(i,1)};
+$('flt').onchange=()=>render();
+$('all').onclick=()=>{const f=$('flt').value,l=S.sg.filter(x=>!x.st&&x.safe&&(!f||x.c==f));edit(()=>l.forEach(x=>decide(x,1)));say(`${l.length} aceitas. As marcadas com “revisar” ficam para você decidir.`)};
+$('undo').onclick=()=>{if(!stack.length)return say('Nada para desfazer.');S=JSON.parse(stack.pop());$('src').value=S.src;render()};
+$('em').onclick=()=>{const{selectionStart:a,selectionEnd:b,value:v}=$('prep');a<b?insert(a,b,'**'+v.slice(a,b)+'**'):say('Selecione um trecho no texto preparado.')};
+$('addp').onclick=()=>{const{selectionStart:a,selectionEnd:b,value:v}=$('prep'),k=v.slice(a,b).trim(),p=$('pron').value.trim();if(!k||!p)return say('Selecione um trecho e escreva a pronúncia.');insert(b,b,' ['+p+']');addDic(k,p)};
+$('addn').onclick=()=>note($('note').value.trim());
+let hidden=null;$('hide').onclick=()=>{const p=$('prep');if(hidden==null){hidden=1;p.readOnly=true;p.value=S.prep.replace(/[ \t]\/{1,2}(?=\s|$)/g,'');say('Pausas ocultas. Mostre-as para voltar a editar.')}else{hidden=null;p.readOnly=false;p.value=S.prep}};
+$('clean').onclick=()=>edit(()=>{S.prep=out(0);S.sg.forEach(x=>{if(x.c=='Pausa'&&x.st==1)x.st=0})});
+$('rest').onclick=e=>arm(e.target,()=>edit(()=>{S.prep=S.src;S.sg.forEach(x=>x.st=0)}));
+$('read').onclick=()=>{$('ft').innerHTML=esc(S.prep).replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/\[[^\]]*\]/g,'<i>$&</i>');$('full').hidden=false;$('close').focus()};
+$('close').onclick=()=>$('full').hidden=true;
+for(const k of['fs','lh'])$(k).oninput=()=>{const v=$(k).value;document.documentElement.style.setProperty('--'+k,k=='fs'?v+'px':v);store(k,v)};
+const rate=v=>{$('wpm').value=v;$('pre').value=[120,145,170].includes(+v)?v:'';store('wpm',v);stats()};
+$('type').onchange=()=>rate($('type').value);$('pre').onchange=()=>$('pre').value&&rate($('pre').value);$('wpm').oninput=()=>{store('wpm',$('wpm').value);$('pre').value='';stats()};
+$('tg').onchange=()=>{$('tgc').hidden=$('tg').value!='c';stats()};$('tgc').oninput=stats;
+$('tabs').onclick=e=>{if(e.target.id=='side'){side=!side;view(cur=='s'?'p':cur)}else if(e.target.dataset.v)view(e.target.dataset.v)};
+async function copy(t){try{await navigator.clipboard.writeText(t)}catch{const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();const ok=document.execCommand('copy');a.remove();if(!ok)return say('Não foi possível copiar. Selecione o texto e copie manualmente.')}say('Copiado.')}
+document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>copy(out(+b.dataset.c)));
+function download(filename,data){try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/plain;charset=utf-8'}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}catch{say('O download não foi concluído. Use um dos botões de copiar.')}}
+$('dl').onclick=()=>download('roteiro.txt',out(+$('fmt').value));
+const printable=()=>{$('print').innerHTML=`<h1>${esc($('title').value||'Roteiro')}</h1>${esc(out(+$('fmt').value))}`+($('po').checked?`<h2 style="break-before:page">Texto original</h2>${esc(S.src)}`:'')};
+onbeforeprint=printable;$('pr').onclick=()=>{printable();print()};
+function list(){$('saved').innerHTML=saved.map((r,i)=>`<div class="row" data-i="${i}"><span><b>${esc(r.t)}</b><br><small>criado ${new Date(r.c).toLocaleString('pt-BR')}, editado ${new Date(r.u).toLocaleString('pt-BR')}</small></span><button data-a="o">Abrir</button><button data-a="d">Duplicar</button><button data-a="x">Excluir</button></div>`).join('')}
+let id=load('id',null);const keep=()=>{store('saved',saved);store('id',id);list()};
+$('save').onclick=()=>{if(!S.src)return say('Não há roteiro para salvar.');let r=saved.find(r=>r.c==id);if(!r)saved.unshift(r={c:id=Date.now()});Object.assign(r,{t:$('title').value||'Sem título',u:Date.now(),s:JSON.stringify(S)});keep();say('Roteiro salvo.')};
+const open=(s,t)=>{S=JSON.parse(s);$('src').value=S.src;$('title').value=t;stack=[];render()};
+$('saved').onclick=e=>{const a=e.target.dataset.a;if(!a)return;const i=e.target.closest('[data-i]').dataset.i,r=saved[i];if(a=='o'){id=r.c;open(r.s,r.t);keep()}if(a=='d'){saved.unshift({...r,t:r.t+' (cópia)',c:Date.now(),u:Date.now()});keep()}if(a=='x')arm(e.target,()=>{saved.splice(i,1);keep()})};
+$('new').onclick=e=>arm(e.target,()=>{snap();id=null;S={src:'',prep:'',sg:[]};$('src').value=$('title').value='';render();$('sum').textContent='Pronto para um novo roteiro.';keep()});
+$('dic').oninput=()=>store('dic',$('dic').value);
+$('find').oninput=()=>{const q=$('find').value.toLowerCase();$('found').textContent=q?$('dic').value.split('\n').filter(l=>l.toLowerCase().includes(q)).join('; ')||'Nada encontrado':''};
+$('dx').onclick=()=>download('dicionario.json',JSON.stringify(dict(),null,1));
+$('di').onchange=async e=>{try{const o=JSON.parse(await e.target.files[0].text());for(const k in o)addDic(k,String(o[k]))}catch{say('Arquivo inválido. Escolha um JSON exportado pelo ProFalaRoteiro.')}};
+$('txt').onchange=async e=>{const f=e.target.files[0];if(f){$('src').value=await f.text();$('src').oninput()}};
+$('ex').onclick=e=>{const go=()=>{$('src').value='Atenção, Viçosa! Só até 25/12, a Loja Exemplo está com até 40% de desconto em toda a linha premium. São produtos a partir de R$ 49,90, em até 10x no cartão, inclusive TV. Passe na Av. Principal, nº 250, das 9h às 18h, ou peça pelo WhatsApp (31) 99999-0000. Não perca essa oportunidade de renovar sua casa com qualidade, economia e atendimento de verdade, porque as condições especiais desta semana valem somente enquanto durarem os estoques da nossa loja no centro da cidade!';$('src').oninput();prepare()};S.src?arm(e.target,go):go()};
+$('theme').onclick=()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme=='dark'?'light':'dark';store('theme',r.dataset.theme)};
+document.documentElement.dataset.theme=load('theme','dark');for(const k of['fs','lh']){$(k).value=load(k,$(k).value);$(k).oninput()}
+rate(load('wpm',170));$('src').value=S.src;list();saved.find(r=>r.c==id)&&($('title').value=saved.find(r=>r.c==id).t);view('p');render();
+</script></body></html>
