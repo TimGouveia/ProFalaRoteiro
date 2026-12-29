@@ -63,10 +63,10 @@ function num(n,f){n=+n;if(n<20)return f&&n==1?'uma':f&&n==2?'duas':U[n];if(n<100
 if(n<1e6){const m=n/1000|0,r=n%1000;return(m>1?num(m,f)+' ':'')+'mil'+(r?(r<100||r%100==0?' e ':' ')+num(r,f):'')}
 if(n<1e9){const m=n/1e6|0,r=n%1e6;return num(m)+(m>1?' milhões':' milhão')+(r?(r<100?' e ':' ')+num(r,f):'')}return[...String(n)].map(d=>U[d]).join(' ')}
 const int=s=>+s.replace(/\./g,''),digits=s=>[...s.replace(/\D/g,'')].map(d=>U[d]).join(' ');
-const dec=(a,b)=>num(int(a))+' vírgula '+(b[0]=='0'?digits(b):num(b));
-function ord(n,f){const a=',primeiro,segundo,terceiro,quarto,quinto,sexto,sétimo,oitavo,nono'.split(','),b=',décimo,vigésimo,trigésimo,quadragésimo,quinquagésimo,sexagésimo,septuagésimo,octogésimo,nonagésimo'.split(',');let r=[b[n/10|0],a[n%10]].filter(Boolean).join(' ');return f?r.replace(/o\b/g,'a'):r}
+const dec=(a,b,f)=>{b=b.replace(/0+$/,'')||'0';return num(int(a),f)+' vírgula '+(b[0]=='0'?digits(b):num(b))};
+function ord(n,f){const a=',primeiro,segundo,terceiro,quarto,quinto,sexto,sétimo,oitavo,nono'.split(','),b=',décimo,vigésimo,trigésimo,quadragésimo,quinquagésimo,sexagésimo,septuagésimo,octogésimo,nonagésimo'.split(','),c=',centésimo,ducentésimo,trecentésimo,quadringentésimo,quingentésimo,seiscentésimo,septingentésimo,octingentésimo,noningentésimo'.split(',');let r=[c[n/100|0],b[n%100/10|0],a[n%10]].filter(Boolean).join(' ');return f?r.replace(/o\b/g,'a'):r}
 const MES='janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro'.split(' ');
-const hora=(h,m)=>num(h,1)+(+h<2?' hora':' horas')+(+m?' e '+num(m)+' minutos':'');
+const hora=(h,m)=>num(h,1)+(+h<2?' hora':' horas')+(+m?' e '+num(m)+(+m==1?' minuto':' minutos'):'');
 const per=h=>{h=+h;return num(h%12||12,1)+(h<12?' da manhã':h<18?' da tarde':' da noite')};
 const UN={km:['quilômetro'],m:['metro'],cm:['centímetro'],kg:['quilo'],g:['grama'],ml:['mililitro'],l:['litro'],min:['minuto'],h:['hora',1]};
 const AB={'Dra.':'doutora','Dr.':'doutor','Sra.':'senhora','Sr.':'senhor','etc.':'etcétera','ex.':'por exemplo','pág.':'página','Av.':'Avenida','av.':'avenida','Rod.':'Rodovia','rod.':'rodovia','nº':'número','&':'e'};
@@ -75,19 +75,20 @@ const SG={DRT:'dê erre tê',IA:'i á',UFV:'u efe vê',CEAD:'ceád'};
 /* Analisador: [categoria, regex, função(match, texto seguinte) => [leitura, motivo, segura, alternativa]] */
 const R=[
 ['Telefone',/[\w.+-]*@[\w-]+(\.\w+)*/g,m=>[m[0].replace(/@/g,' arroba ').replace(/\./g,' ponto ').trim(),'Arroba ou e-mail: confira antes de aceitar',0]],
-['Telefone',/(\(\d{2}\)\s?)?\d{4,5}-\d{4}|\b0800[\s\d-]{6,}\d|\b\d{8,}\b/g,m=>[m[0].split(/\D+/).filter(Boolean).map(digits).join(', '),'Leitura dígito a dígito',0]],
-['Data',/\b(\d\d?)\/(\d\d)(\/(\d{4}))?\b/g,m=>+m[1]&&+m[1]<32&&+m[2]&&+m[2]<13?[(+m[1]==1?'primeiro':num(m[1]))+' de '+MES[m[2]-1]+(m[4]?' de '+num(m[4]):''),'Data por extenso',1]:null],
-['Valor',/R\$\s?(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d\d))?(\s(mil\b|milhão|milhões|bilhão|bilhões))?/g,m=>{const r=int(m[1]),c=+(m[2]||0);if(m[4])return[(c?dec(m[1],m[2]):num(r))+' '+m[4]+(m[4]=='mil'?'':' de')+' reais','Valor abreviado: confira',0];const a=r?num(r)+(r==1?' real':r%1e6?' reais':' de reais'):'',b=c?num(c)+(c==1?' centavo':' centavos'):'';return[[a,b].filter(Boolean).join(' e ')||'zero reais','Valor em reais',1]}],
+['Telefone',/(\+55\s?)?(\(\d{2}\)\s?|\b\d{2}\s)\d{4,5}-\d{4}|\d{4,5}-\d{4}|\b0800[\s\d-]{6,}\d|\b\d{8,}\b/g,m=>[m[0].split(/\D+/).filter(Boolean).map(digits).join(', '),'Leitura dígito a dígito',0]],
+['Data',/\b(\d\d?)\/(\d\d)(\/(\d{4}))?\b/g,m=>{const d=+m[1],me=+m[2],y=+m[4]||0;if(!d||d>31||!me||me>12)return null;const dim=[31,y?(y%4==0&&y%100||y%400==0?29:28):29,31,30,31,30,31,31,30,31,30,31][me-1],ok=d<=dim,leap=d==29&&me==2&&!y;return[(d==1?'primeiro':num(d))+' de '+MES[me-1]+(y?' de '+num(y):''),ok?(leap?'29 de fevereiro: confira se o ano é bissexto':'Data por extenso'):'Data inexistente no calendário: confira o texto',ok&&!leap?1:0]}],
+['Valor',/R\$\s?(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?(\s(mil\b|milhão|milhões|bilhão|bilhões))?/g,m=>{const r=int(m[1]),c=m[2]?(m[2].length==1&&!m[4]?+m[2]*10:+m[2]):0;if(m[4]){const w=(r==1&&!c)?m[4]:m[4].replace('ão','ões');return[(c?dec(m[1],m[2]):num(r))+' '+w+(w=='mil'?'':' de')+' reais','Valor abreviado: confira',0]}const a=r?num(r)+(r==1?' real':r%1e6?' reais':' de reais'):'',b=c?num(c)+(c==1?' centavo':' centavos'):'';return[[a,b].filter(Boolean).join(' e ')||'zero reais','Valor em reais',1]}],
+['Valor',/(US\$|€|£)\s?(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?(\s(mil\b|milhão|milhões|bilhão|bilhões))?/g,m=>{const cur={'US$':['dólar','dólares'],'€':['euro','euros'],'£':['libra','libras',1]}[m[1]],r=int(m[2]);if(m[5]){const w=(r==1&&!m[3])?m[5]:m[5].replace('ão','ões');return[(m[3]?dec(m[2],m[3],cur[2]):num(r,cur[2]))+' '+w+(w=='mil'?' ':' de ')+cur[1],'Valor em moeda estrangeira abreviado: confira',0]}const c=m[3]?(m[3].length==1?+m[3]*10:+m[3]):0,a=r?num(r,cur[2])+' '+(r==1?cur[0]:cur[1]):'',b=c?num(c)+(c==1?' centavo':' centavos'):'';return[[a,b].filter(Boolean).join(' e ')||'zero '+cur[1],'Valor em moeda estrangeira: confira a leitura',0]}],
 ['Horário',/\bdas (\d\d?)h(?:00)? às (\d\d?)h(?:00)?(?![\d\w])/gi,m=>[m[0].slice(0,3)+' '+num(m[1],1)+' às '+hora(m[2]),'Intervalo de horas; há uma alternativa coloquial',0,m[0].slice(0,3)+' '+per(m[1])+' às '+per(m[2])]],
-['Horário',/\b([01]?\d|2[0-3])(?:h([0-5]\d)?|:([0-5]\d))(?![\d\p{L}])/gu,m=>[hora(m[1],m[2]||m[3]),'Forma neutra de horário',1]],
+['Horário',/(?<![\d,])([01]?\d|2[0-3])(?:h([0-5]\d)?|:([0-5]\d))(?![\d\p{L}])/gu,m=>+m[1]==0?['meia-noite'+(+(m[2]||m[3])?' e '+num(m[2]||m[3])+(+(m[2]||m[3])==1?' minuto':' minutos'):''),'Zero hora: confira se é meia-noite',0]:[hora(m[1],m[2]||m[3]),'Forma neutra de horário',1]],
 ['Número',/\b(\d+)(?:,(\d+))?\s?%/g,m=>[(m[2]?dec(m[1],m[2]):num(m[1]))+' por cento','Porcentagem',1]],
-['Número',/\b([1-9]\d?)([ºª])/g,m=>[ord(+m[1],m[2]=='ª'),'Número ordinal',1]],
+['Número',/\b([1-9]\d{0,2})([ºª])/g,m=>[ord(+m[1],m[2]=='ª'),'Número ordinal',1]],
 ['Número',/\b1\/2\b|\b([1-9])\/([2-9])\b/g,m=>{const p=m[0]=='1/2';return[p?'meio':num(m[1])+' '+['meio','terço','quarto','quinto','sexto','sétimo','oitavo','nono'][m[2]-2]+(m[1]>1?'s':''),'Fração: depende do contexto',0,p?'um meio':'']}],
-['Número',/\b(\d+)(?:,(\d+))?\s?(km|cm|kg|ml|min|m|g|l|h)(?![\p{L}\d])/giu,m=>{const u=UN[m[3].toLowerCase()];return[(m[2]?dec(m[1],m[2]):num(m[1],u[1]))+' '+u[0]+(+m[1]>=2?'s':''),'Medida ou unidade',1]}],
+['Número',/\b(\d+)(?:,(\d+))?\s?(km|cm|kg|ml|min|m|g|l|h)(?![\p{L}\d])/giu,m=>{const u=UN[m[3].toLowerCase()];return[(m[2]?dec(m[1],m[2],u[1]):num(m[1],u[1]))+' '+u[0]+(+m[1]>=2||m[2]?'s':''),'Medida ou unidade',1]}],
 ['Número',/\b(\d+)x(?![\p{L}\d])/gu,m=>[num(m[1],1)+(m[1]>1?' vezes':' vez'),'Parcelas ou vezes',1]],
 ['Número',/\b(\d{1,3}(?:\.\d{3})+|\d+),(\d+)/g,m=>[dec(m[1],m[2]),'Decimal: confira o contexto',0]],
 ['Número',/\b(19|20)\d\d\b/g,m=>[num(m[0]),'Provável ano: revise',0]],
-['Número',/\b\d{1,3}(?:\.\d{3})+\b|\b\d+\b/g,(m,next)=>{const f=/^\s+(\p{L}+as|vez|hora|pessoa|edição|unidade)(?!\p{L})/iu.test(next);return[num(int(m[0]),f),f?'Concordância feminina: revise':'Número cardinal',!f&&m[0][0]!='0']}],
+['Número',/\b\d{1,3}(?:\.\d{3})+\b|\b\d+\b/g,(m,next)=>{const f=/^\s+(\p{L}+as|vezes|vez|horas|hora|pessoas|pessoa|edições|edição|unidades|unidade)(?!\p{L})/iu.test(next);return[num(int(m[0]),f),f?'Concordância feminina: revise':'Número cardinal',!f&&m[0][0]!='0']}],
 ['Abreviação',/(?<!\p{L})(Dra?\.|Sra?\.|etc\.|ex\.|pág\.|[Aa]v\.|[Rr]od\.|nº|&)/gu,m=>[AB[m[0]],'Abreviação ou símbolo',m[0]!='ex.']],
 ['Sigla',/(?<!\p{L})\p{Lu}{2,6}(?!\p{L})/gu,m=>[dict()[m[0]]||SG[m[0]]||m[0],'Sigla: confirme se é lida como palavra ou letra por letra',0,[...m[0]].join('-')]],
 ['Pronúncia',/(?<!\p{L})(?=\p{L}*([kwy]|sh|th|ing(?!\p{L})|premium))\p{L}{3,}/giu,m=>{const p=dict()[m[0]];return[p?m[0]+' ['+p+']':m[0],p?'Do seu dicionário pessoal':'Pronúncia incerta: edite e escreva a sua entre colchetes',0]}]];
